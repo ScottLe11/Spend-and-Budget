@@ -1,6 +1,150 @@
 import sqlite3
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from ingest import ingest_csv_stream, make_tx_hash, make_cost_cents
 
 DB_PATH = Path("budget.db")
 app = FastAPI(title="Spend and Budget API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# using BaseModel to create transaction structure for API
+# helps validate the types and allow for easy responses by API
+class TransactionOut(BaseModel):
+    id:int
+    category:str
+    merchant:str
+    cost:str # -> will need to change this from str to int with make_cent func
+    purchased_on:str
+    tx_hash: str
+
+
+def get_connection() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status" : "ok"}
+
+
+@app.get("/transactions")
+def transactions():
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, merchant, category, cost, purchased_on, tx_hash
+            FROM transactions
+            ORDER BY purchased_on DESC, id DESC
+            """
+
+        ).fetchall()
+
+    finally:
+        conn.close()
+
+    return [dict(row) for row in rows]
+    #return conn
+
+@app.get("/transactions/{id}")
+def get_transaction(id: int):
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            """
+            SELECT merchant, cost
+            FROM transactions
+            WHERE id = ?
+            """,
+
+            (id, )
+
+        ).fetchone()
+    finally:
+        conn.close()
+    print("worked", flush=True)
+    print(row)
+    if not row:
+        raise HTTPException(status_code=404, detail="transaction not found")
+
+    return dict(row)
+
+@app.post("/transactions/import")
+async def import_transactions(file: UploadFile = File(...)):
+    csv_raw_bytes = await file.read()
+    if not csv_raw_bytes:
+        raise HTTPException(400, detail="Upload of file failed")
+
+    try:
+        csv_file = csv_raw_bytes.decode("utf-8")
+
+    except:
+        raise HTTPException(400, detail="decoding of raw bytes failed")
+
+    conn = get_connection()
+    try:
+        return ingest_csv_stream(csv_file, conn)
+
+    finally:
+        conn.close()
+
+
+@app.post("/transactions/")
+def add_transaction(transaction: TransactionOut):
+    conn = get_connection()
+    date = transaction.purchased_on
+    seller = transaction.merchant
+    cost = make_cost_cents(transaction.cost)
+    try:
+
+        tx_hash = make_tx_hash(date, seller, cost)
+
+        conn.execute(
+            """
+            INSERT INTO transactions (category, merchant, cost, purchased_on, tx_hash)    
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (transaction.category, seller, 
+             cost, date, tx_hash)
+
+        )
+
+    finally:
+        conn.commit()
+        conn.close()
+    
+    pass
+
+
+@app.delete("/transactions/{id}")
+def delete_transaction(id: int):
+    conn = get_connection()
+    try:
+        cursor = conn.execute(
+            """
+            DELETE from transactions
+            WHERE id = ?
+
+            """,
+            (id, )
+
+        )
+        conn.commit()
+
+    finally:
+        conn.close()
+
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    return {"deleted": True, "id": id}
+    pass
+
