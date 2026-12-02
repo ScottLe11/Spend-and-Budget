@@ -148,3 +148,49 @@ def delete_transaction(id: int):
     return {"deleted": True, "id": id}
     pass
 
+@app.get('/summary/total_month')
+def get_total_month():
+    conn = get_connection()
+
+    try:
+        sum = conn.execute(
+            """
+            SELECT SUM(cost)
+            FROM transactions
+            WHERE "2026-09-01" <= purchased_on AND purchased_on <= "2026-09-30" and id != 1
+            """
+
+        ).fetchone()
+    finally:
+        conn.close()
+    total = sum[0] if sum else 0
+    return {"sum": total}
+
+@app.get("/summary/total_per_month")
+def get_total_per_month():
+    conn = get_connection()
+    totals = []
+
+    
+    try:
+        for month in range(1, 13):
+            start_date = f"2026-{month:02d}-01"
+            end_date = f"2026-{month:02d}-31"
+            sum = conn.execute(
+                """
+                SELECT SUM(cost)
+                FROM transactions
+                WHERE ? <= purchased_on AND purchased_on <= ? and category != "uncategorized"
+                """,
+                (start_date, end_date)
+            
+            ).fetchone()
+            total = sum[0] if sum[0] else 0
+            totals.append(total)
+
+
+    finally:
+        conn.close
+    return {"totals": totals}
+
+    
