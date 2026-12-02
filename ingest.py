@@ -28,7 +28,7 @@ def ingest_csv_stream(file: TextIO | str, conn):
         category = row["Category"] or "uncategorized"
         #cost = row["Amount"].replace(",", "").strip('-')
         cost = make_cost_cents(row["Amount"])
-        cost = int((Decimal(cost) * 100).to_integral_value())
+        
         tx_hash = make_tx_hash(transaction_date, merchant, cost) 
         print(f"Description: {merchant}, Cost: {cost}")
 

@@ -16,7 +16,7 @@ def main():
         print("incorrect usage. Structure -> uv run python main.py <path_to_csv> ") 
         raise SystemExit(1)
 
-    path = Path(sys.argv[2])
+    path = Path(sys.argv[1])
     conn = get_connection()
     try:
 
