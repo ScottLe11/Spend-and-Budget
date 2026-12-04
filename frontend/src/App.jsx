@@ -20,7 +20,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   
-  async function loadTransaction(){
+  async function loadTransactions(){
     setLoading(true);
     setError("");
 
@@ -40,12 +40,40 @@ function App() {
       setLoading(false);
     }
 
-    useEffect(() => {
-      loadTransaction();
-    }, []);
+  }
+
+  useEffect(() => {
+    loadTransactions();
+  }, []);
+
+
+  if (loading){
+    return <> Loading content...</>
   }
   
+  return(
+    <main>
+      <h1>Spendings:</h1>
 
+      {transactions.length === 0 ? (
+        <p>No transactions yet.</p>
+      ) : (
+      <table>
+        <tbody>
+          {transactions.map((tx) => (
+            <tr key={tx.id}>
+              <td>{tx.merchant}</td>
+              <td>{convertCents(tx.cost)}</td>
+            </tr>
+          ))};
+        </tbody>
+      </table>
+      )}
+    </main>
+
+  );
+  
+  
   // return (
   //   <>
   //     <section id="center">
