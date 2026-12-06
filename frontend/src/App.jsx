@@ -3,6 +3,9 @@ import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
+import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+// import { RechartsDevtools } from '@recharts/devtools';
+
 const API_BASE = "http://127.0.0.1:8000";
 
 function convertCents(cents){
@@ -10,6 +13,53 @@ function convertCents(cents){
       style: "currency",
       currency:"USD",
     }).format((cents ?? 0) / 100);
+}
+
+function PieChartWithPaddingAngle({ isAnimationActive = true, transactions }) {
+  const data = Object.values(
+    transactions.reduce((acc, tx) => {
+      const key = tx.category || "uncategorized"
+      if (!acc[key]){
+        acc[key] = {category: key, cents: 0}
+
+      }
+
+      acc[key].cents += tx.cost ?? 0;
+      return acc;
+
+    }, {})
+
+
+  ).map((item) => ({
+    name: item.category,
+    value: Number((item.cents / 100).toFixed(2))  ,
+  }));
+
+  
+  
+  return (
+    <PieChart style={{ width: '100%', maxWidth: '500px', maxHeight: '80vh', aspectRatio: 1 }} responsive>
+      <Pie
+        data={data}
+        innerRadius= "60%"
+        outerRadius="70%"
+        // Corner radius is the rounded edge of each pie slice
+        cornerRadius="50%"
+        // padding angle is the gap between each pie slice
+        paddingAngle={5}
+        dataKey="value"
+        isAnimationActive={isAnimationActive}
+        nameKey={"name"}
+        // label={({name, value}) => `${name}: ${value}`}
+        label={({ name, value }) => `$${value}`}
+      />
+      <Tooltip
+  formatter={(value, name) => [`$${Number(value).toFixed(2)}`, name]}
+/>
+<Legend />
+      {/* <RechartsDevtools /> */}
+    </PieChart>
+  );
 }
 
 function App() {
@@ -47,17 +97,91 @@ function App() {
   }, []);
 
 
+  const [selectedFile, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
+
+  async function importCSV(e){
+    e.preventDefault();
+    if (!selectedFile){
+      
+      setError("error uploading the csv")
+      return;
+    }
+
+    setUploading(true)
+    setError("")
+    //setImportMessage("csv successfully uploaded")
+    setImportMessage("")
+
+
+    try{
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      
+      const resp = await fetch(`${API_BASE}/transactions/import`, {
+        method: "POST",
+        body: formData,
+
+      });
+
+      if (!resp.ok){
+        //setError("Importing failed")
+        throw new Error("Importing failed here");
+      }
+
+      const res = await resp.json();
+      if (typeof res === "object" && res != null){
+        setImportMessage(JSON.stringify(res));
+
+      }
+      else{
+        setImportMessage("Something else imported")
+      }
+
+      setFile(null);
+      e.target.reset();
+
+      await loadTransactions();
+    }
+
+    catch (err){
+      setError(err.message);
+    }
+    finally{
+      setUploading(false);
+    }
+  }
+
+
   if (loading){
     return <> Loading content...</>
   }
   
   return(
     <main>
+
+      <form onSubmit={importCSV}>
+        <input 
+        type="file"
+        accept=".csv, text/csv"
+        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+        <button type="submit" disabled={uploading == true || !selectedFile}>
+        {uploading ? "importing": "Click to import"}  
+         </button>  
+
+      </form>
+
+      {importMessage && <p>{importMessage}</p>}
+
+
       <h1>Spendings:</h1>
 
       {transactions.length === 0 ? (
         <p>No transactions yet.</p>
       ) : (
+        <>
       <table>
         <tbody>
           {transactions.map((tx) => (
@@ -65,9 +189,13 @@ function App() {
               <td>{tx.merchant}</td>
               <td>{convertCents(tx.cost)}</td>
             </tr>
-          ))};
+          ))}
+          
+          
         </tbody>
       </table>
+      <PieChartWithPaddingAngle transactions={transactions}/>
+      </>
       )}
     </main>
 
@@ -186,4 +314,4 @@ function App() {
   // )
 }
 
-export default App
+export {App , PieChartWithPaddingAngle} 
