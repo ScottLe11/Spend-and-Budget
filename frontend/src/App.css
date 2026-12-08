@@ -1,3 +1,10 @@
+#import_form{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+}
+
 .counter {
   font-size: 16px;
   padding: 5px 10px;

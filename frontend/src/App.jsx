@@ -16,9 +16,14 @@ function convertCents(cents){
 }
 
 function PieChartWithPaddingAngle({ isAnimationActive = true, transactions }) {
+  const Color = ['#3b82f6', '#10b981', '#ec4899', '#f97316']
+  
   const data = Object.values(
     transactions.reduce((acc, tx) => {
       const key = tx.category || "uncategorized"
+      if (key === "uncategorized"){
+        return acc;
+      }
       if (!acc[key]){
         acc[key] = {category: key, cents: 0}
 
@@ -30,9 +35,10 @@ function PieChartWithPaddingAngle({ isAnimationActive = true, transactions }) {
     }, {})
 
 
-  ).map((item) => ({
+  ).map((item, index) => ({
     name: item.category,
-    value: Number((item.cents / 100).toFixed(2))  ,
+    value: Number((item.cents / 100).toFixed(2)) ,
+    fill: Color[ index % Color.length],
   }));
 
   
@@ -50,13 +56,15 @@ function PieChartWithPaddingAngle({ isAnimationActive = true, transactions }) {
         dataKey="value"
         isAnimationActive={isAnimationActive}
         nameKey={"name"}
+        
         // label={({name, value}) => `${name}: ${value}`}
         label={({ name, value }) => `$${value}`}
       />
+      
       <Tooltip
   formatter={(value, name) => [`$${Number(value).toFixed(2)}`, name]}
 />
-<Legend />
+
       {/* <RechartsDevtools /> */}
     </PieChart>
   );
@@ -160,9 +168,13 @@ function App() {
   
   return(
     <main>
-
-      <form onSubmit={importCSV}>
-        <input 
+      <p>View transactions between the following dates</p>
+      <input type="date" id="start-date" min="2026-01-01" max="2026-12-31" />
+      <input type="date" id="end-date" min="2026-01-01" max="2026-12-31" />
+      <button>Submit dates</button>
+      <form onSubmit={importCSV} id="import_form">
+        <input
+        id="import_btn" 
         type="file"
         accept=".csv, text/csv"
         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
@@ -200,118 +212,6 @@ function App() {
     </main>
 
   );
-  
-  
-  // return (
-  //   <>
-  //     <section id="center">
-  //       <div className="hero">
-  //         <img src={heroImg} className="base" width="170" height="179" alt="" />
-  //         <img src={reactLogo} className="framework" alt="React logo" />
-  //         <img src={viteLogo} className="vite" alt="Vite logo" />
-  //       </div>
-  //       <div>
-  //         <h1>Get started</h1>
-  //         <p>
-  //           Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-  //         </p>
-  //       </div>
-  //       <button
-  //         type="button"
-  //         className="counter"
-  //         onClick={() => setCount((count) => count + 1)}
-  //       >
-  //         Count is {count}
-  //       </button>
-  //     </section>
-
-  //     <div className="ticks"></div>
-
-  //     <section id="next-steps">
-  //       <div id="docs">
-  //         <svg className="icon" role="presentation" aria-hidden="true">
-  //           <use href="/icons.svg#documentation-icon"></use>
-  //         </svg>
-  //         <h2>Documentation</h2>
-  //         <p>Your questions, answered</p>
-  //         <ul>
-  //           <li>
-  //             <a href="https://vite.dev/" target="_blank">
-  //               <img className="logo" src={viteLogo} alt="" />
-  //               Explore Vite
-  //             </a>
-  //           </li>
-  //           <li>
-  //             <a href="https://react.dev/" target="_blank">
-  //               <img className="button-icon" src={reactLogo} alt="" />
-  //               Learn more
-  //             </a>
-  //           </li>
-  //         </ul>
-  //       </div>
-  //       <div id="social">
-  //         <svg className="icon" role="presentation" aria-hidden="true">
-  //           <use href="/icons.svg#social-icon"></use>
-  //         </svg>
-  //         <h2>Connect with us</h2>
-  //         <p>Join the Vite community</p>
-  //         <ul>
-  //           <li>
-  //             <a href="https://github.com/vitejs/vite" target="_blank">
-  //               <svg
-  //                 className="button-icon"
-  //                 role="presentation"
-  //                 aria-hidden="true"
-  //               >
-  //                 <use href="/icons.svg#github-icon"></use>
-  //               </svg>
-  //               GitHub
-  //             </a>
-  //           </li>
-  //           <li>
-  //             <a href="https://chat.vite.dev/" target="_blank">
-  //               <svg
-  //                 className="button-icon"
-  //                 role="presentation"
-  //                 aria-hidden="true"
-  //               >
-  //                 <use href="/icons.svg#discord-icon"></use>
-  //               </svg>
-  //               Discord
-  //             </a>
-  //           </li>
-  //           <li>
-  //             <a href="https://x.com/vite_js" target="_blank">
-  //               <svg
-  //                 className="button-icon"
-  //                 role="presentation"
-  //                 aria-hidden="true"
-  //               >
-  //                 <use href="/icons.svg#x-icon"></use>
-  //               </svg>
-  //               X.com
-  //             </a>
-  //           </li>
-  //           <li>
-  //             <a href="https://bsky.app/profile/vite.dev" target="_blank">
-  //               <svg
-  //                 className="button-icon"
-  //                 role="presentation"
-  //                 aria-hidden="true"
-  //               >
-  //                 <use href="/icons.svg#bluesky-icon"></use>
-  //               </svg>
-  //               Bluesky
-  //             </a>
-  //           </li>
-  //         </ul>
-  //       </div>
-  //     </section>
-
-  //     <div className="ticks"></div>
-  //     <section id="spacer"></section>
-  //   </>
-  // )
 }
 
 export {App , PieChartWithPaddingAngle} 
