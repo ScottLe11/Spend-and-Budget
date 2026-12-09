@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from ingest import ingest_csv_stream, make_tx_hash, make_cost_cents
+from datetime import date
 
 DB_PATH = Path("budget.db")
 app = FastAPI(title="Spend and Budget API")
@@ -54,6 +55,32 @@ def transactions():
 
     return [dict(row) for row in rows]
     #return conn
+
+@app.get("/transactions/{start_date}_{end_date}")
+def get_transactions_range(start_date: date, end_date: date):
+    if start_date > end_date:
+        raise HTTPException(status_code=400, detail="Invalid range")
+
+    conn = get_connection()
+
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, merchant, category, cost, purchased_on, tx_hash
+            From transactions
+            WHERE ? <= purchased_on AND purchased_on <= ? 
+            ORDER BY purchased_on DESC, id DESC
+            """
+            ,
+            (start_date, end_date)
+        ).fetchall()
+
+    finally:
+        conn.close()
+
+    return [dict(row) for row in rows]
+
+
 
 @app.get("/transactions/{id}")
 def get_transaction(id: int):
