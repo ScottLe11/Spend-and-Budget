@@ -68,7 +68,8 @@ def get_transactions_range(start_date: date, end_date: date):
             """
             SELECT id, merchant, category, cost, purchased_on, tx_hash
             From transactions
-            WHERE ? <= purchased_on AND purchased_on <= ? 
+            
+            WHERE purchased_on BETWEEN ? AND ?
             ORDER BY purchased_on DESC, id DESC
             """
             ,

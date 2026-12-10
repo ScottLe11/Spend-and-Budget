@@ -78,12 +78,18 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   
-  async function loadTransactions(){
+  async function loadTransactions(e){
+    e.preventDefault();
+
+    
     setLoading(true);
     setError("");
 
+    const start_date = document.getElementById("start-date").value
+    const end_date =  document.getElementById("end-date").value
+
     try{
-      const resp = await fetch(`${API_BASE}/transactions`);
+      const resp = await fetch(`${API_BASE}/transactions/${start_date}_${end_date}`);
       if (!resp.ok){
         throw new Error(`Failed to load transactions`);   
       }
@@ -100,9 +106,9 @@ function App() {
 
   }
 
-  useEffect(() => {
-    loadTransactions();
-  }, []);
+  // useEffect(() => {
+  //   loadTransactions();
+  // }, []);
 
 
   const [selectedFile, setFile] = useState(null);
@@ -150,7 +156,7 @@ function App() {
       setFile(null);
       e.target.reset();
 
-      await loadTransactions();
+      // await loadTransactions();
     }
 
     catch (err){
@@ -163,15 +169,28 @@ function App() {
 
 
   if (loading){
-    return <> Loading content...</>
+    return <main> <p>Select date range you want to view</p>
+    <input type="date" id="start-date" min="2024-01-01" max="2026-12-31" />
+      <input type="date" id="end-date" min="2024-01-01" max="2026-12-31" />
+      <button
+      type="button"
+        onClick={loadTransactions}
+
+      >Submit dates</button>
+    </main>
   }
   
   return(
     <main>
       <p>View transactions between the following dates</p>
-      <input type="date" id="start-date" min="2026-01-01" max="2026-12-31" />
-      <input type="date" id="end-date" min="2026-01-01" max="2026-12-31" />
-      <button>Submit dates</button>
+      <input type="date" id="start-date" min="2024-01-01" max="2026-12-31" />
+      <input type="date" id="end-date" min="2024-01-01" max="2026-12-31" />
+      <button
+        type="button"
+        onClick={loadTransactions}
+      >
+        
+        Submit dates</button>
       <form onSubmit={importCSV} id="import_form">
         <input
         id="import_btn" 
@@ -200,6 +219,8 @@ function App() {
             <tr key={tx.id}>
               <td>{tx.merchant}</td>
               <td>{convertCents(tx.cost)}</td>
+              <td>{tx.purchased_on}</td>
+              <tc>{tx.category}</tc>
             </tr>
           ))}
           
