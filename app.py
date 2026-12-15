@@ -6,6 +6,8 @@ from pydantic import BaseModel
 from ingest import ingest_csv_stream, make_tx_hash, make_cost_cents
 from datetime import date
 
+from auth import get_db
+
 DB_PATH = Path("budget.db")
 app = FastAPI(title="Spend and Budget API")
 app.add_middleware(
@@ -147,10 +149,10 @@ def add_transaction(transaction: TransactionOut):
         )
 
     finally:
-        conn.commit()
         conn.close()
-    
-    pass
+    conn.commit()
+    # new_transaction = {"id": }
+    #return {transaction.id, transaction.merchant, transaction.category, cost, transaction.purchased_on, tx_hash}
 
 
 @app.delete("/transactions/{id}")
@@ -218,7 +220,7 @@ def get_total_per_month():
 
 
     finally:
-        conn.close
+        conn.close()
     return {"totals": totals}
 
     

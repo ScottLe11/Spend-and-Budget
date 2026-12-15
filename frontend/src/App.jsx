@@ -170,27 +170,28 @@ function App() {
 
   if (loading){
     return <main> <p>Select date range you want to view</p>
-    <input type="date" id="start-date" min="2024-01-01" max="2026-12-31" />
-      <input type="date" id="end-date" min="2024-01-01" max="2026-12-31" />
+    <form onSubmit={loadTransactions}>
+    <input type="date" id="start-date" min="2024-01-01" max="2026-12-31" required/>
+      <input type="date" id="end-date" min="2024-01-01" max="2026-12-31" required/>
       <button
-      type="button"
-        onClick={loadTransactions}
-
+      type="submit"
       >Submit dates</button>
+    </form>
     </main>
   }
   
   return(
     <main>
       <p>View transactions between the following dates</p>
-      <input type="date" id="start-date" min="2024-01-01" max="2026-12-31" />
-      <input type="date" id="end-date" min="2024-01-01" max="2026-12-31" />
+      <form onSubmit={loadTransactions}>
+    <input type="date" id="start-date" min="2024-01-01" max="2026-12-31" required/>
+      <input type="date" id="end-date" min="2024-01-01" max="2026-12-31" required/>
       <button
-        type="button"
-        onClick={loadTransactions}
-      >
-        
-        Submit dates</button>
+      type="submit"
+       
+
+      >Submit dates</button>
+    </form>
       <form onSubmit={importCSV} id="import_form">
         <input
         id="import_btn" 
@@ -220,7 +221,7 @@ function App() {
               <td>{tx.merchant}</td>
               <td>{convertCents(tx.cost)}</td>
               <td>{tx.purchased_on}</td>
-              <tc>{tx.category}</tc>
+              <td>{tx.category}</td>
             </tr>
           ))}
           
