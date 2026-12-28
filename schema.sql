@@ -18,7 +18,7 @@ CREATE TABLE transactions (
 );
 
 CREATE TABLE sessions (
-    id integer primary key AUTOINCREMENT
+    id integer primary key AUTOINCREMENT,
     user_id integer NOT NULL,
     token_hash TEXT NOT NULL UNIQUE,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -28,5 +28,5 @@ CREATE TABLE sessions (
 );
 
 -- uses user_id to create speed up data retrieval on larger sets of users
-CREATE INDEX index_transactions_user_id ON transactions(users_id);
+CREATE INDEX index_transactions_user_id ON transactions(user_id);
 CREATE INDEX index_sessions_user_id ON sessions(user_id);

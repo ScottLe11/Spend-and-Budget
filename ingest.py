@@ -23,7 +23,7 @@ def make_cost_cents(num: str) -> int:
     cost = num.replace(",", "").strip('-')
     cost = int((Decimal(cost) * 100).to_integral_value())
     return cost
-def make_tx_hash(date: str, seller:str , cost:int):
+def make_tx_hash(user_id: int, date: str, seller:str , cost:int):
     payload = f"{date}|{seller}|{cost}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -52,7 +52,7 @@ def normalize_date_time(date_str):
 
 
 
-def ingest_csv_stream(file: TextIO | str, conn):
+def ingest_csv_stream(file: TextIO | str, conn, user_id: int):
     
     insert_count = 0
     skipped_count = 0
@@ -71,18 +71,18 @@ def ingest_csv_stream(file: TextIO | str, conn):
             cost = make_cost_cents(row["Debit"])
         if cost == 0:
             continue
-        tx_hash = make_tx_hash(transaction_date, merchant, cost) 
+        tx_hash = make_tx_hash(user_id, transaction_date, merchant, cost) 
         print(f"Description: {merchant}, Cost: {cost}")
 
         cursor = conn.execute(
             """
             INSERT or IGNORE INTO transactions
-                (category, merchant, cost, purchased_on, tx_hash)
-            VALUES(?, ?, ?, ?, ?)
+                (user_id, category, merchant, cost, purchased_on, tx_hash)
+            VALUES(?, ?, ?, ?, ?, ?)
             
             """,
 
-            (category, merchant, cost, transaction_date, tx_hash),
+            (user_id, category, merchant, cost, transaction_date, tx_hash),
 
         )
         if cursor.rowcount == 1:
