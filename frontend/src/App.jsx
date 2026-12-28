@@ -8,7 +8,7 @@ import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recha
 
 import {AuthProvider, useAuth} from "./context/auth"
 
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 // function AuthContent(){
 //   const 
@@ -128,7 +128,7 @@ function AuthScreen(){
           required
         />
 
-        {error && <p role = "alert">{error}</p>}
+        
         <button
           type="submit"
           disabled={submitting}
@@ -155,7 +155,7 @@ function AuthScreen(){
 }
 
 function Dashboard() {
-  const [count, setCount] = useState(0);
+  //const [count, setCount] = useState(0);
   const { user, logout, checkAuth } = useAuth();
 
   const [startDate, setStartDate] = useState("2026-01-01")
@@ -302,6 +302,7 @@ function Dashboard() {
         min="2024-01-01"
         max="2026-12-31"
         required/>
+        {error && <p role = "alert">{error}</p>}
       <button
       type="submit"
        
