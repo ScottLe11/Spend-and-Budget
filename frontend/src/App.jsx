@@ -6,7 +6,13 @@ import './App.css'
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 // import { RechartsDevtools } from '@recharts/devtools';
 
+import {AuthProvider, useAuth} from "./context/auth"
+
 const API_BASE = "http://127.0.0.1:8000";
+
+// function AuthContent(){
+//   const 
+// }
 
 function convertCents(cents){
     return new Intl.NumberFormat("en-US", {
@@ -70,13 +76,101 @@ function PieChartWithPaddingAngle({ isAnimationActive = true, transactions }) {
   );
 }
 
-function App() {
-  const [count, setCount] = useState(0)
+function AuthScreen(){
+  const {login, register} = useAuth();
+  const [mode, setMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e){
+    e.preventDefault()
+    setError("")
+    setSubmitting(true)
+
+    try{
+      if (mode == "login"){
+        await login(email, password)
+
+      }
+      else{
+        await register(email, password)
+      }
+    }
+    catch (err){
+      setError(err.message || "Auth failed")
+    }
+    finally{
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <main>
+      <h3> 
+        {mode == "login" ? "Sign in": "Create account"}
+      </h3>  
+        <form onSubmit={handleSubmit}>
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email"
+          required
+        />
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Password (min 5 chars)"
+          minLength={5}
+          required
+        />
+
+        {error && <p role = "alert">{error}</p>}
+        <button
+          type="submit"
+          disabled={submitting}
+        >
+          {submitting ?  "Please wait, loading": mode == "login"? "Login" : "Register"}
+
+        </button>
+        </form>
+
+        <button 
+          type="button"
+          onClick={() => {
+            setError("");
+            setMode( (m) => (m == "login" ? "register": "login"));
+          }
+          }
+          >
+            {mode == "login" ? "Need an account?" : "Already have account? "}
+        </button>
+      
+      
+    </main>
+  )
+}
+
+function Dashboard() {
+  const [count, setCount] = useState(0);
+  const { user, logout, checkAuth } = useAuth();
+
+  const [startDate, setStartDate] = useState("2026-01-01")
+  const [endDate, setEndDate] = useState("2026-12-31")
+
   
-  // three modes
+  // three possible screens of Dashboard
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+
+  // useStates for importing file 
+  const [selectedFile, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
   
   async function loadTransactions(e){
     e.preventDefault();
@@ -85,14 +179,27 @@ function App() {
     setLoading(true);
     setError("");
 
-    const start_date = document.getElementById("start-date").value
-    const end_date =  document.getElementById("end-date").value
+    //const start_date = document.getElementById("start-date").value
+    //const end_date =  document.getElementById("end-date").value
 
+    
     try{
-      const resp = await fetch(`${API_BASE}/transactions/${start_date}_${end_date}`);
+      const resp = await fetch(`${API_BASE}/transactions/${startDate}_${endDate}`,
+        {
+          //method:"GET",
+          //header:{"Content-Type": "applications/json"},
+          credentials: "include",
+
+        }
+      );
+      if (resp.status == 401){
+        await checkAuth()
+        return;
+      }
       if (!resp.ok){
         throw new Error(`Failed to load transactions`);   
       }
+      
 
       const data = await resp.json();
       setTransactions(data);
@@ -105,15 +212,6 @@ function App() {
     }
 
   }
-
-  // useEffect(() => {
-  //   loadTransactions();
-  // }, []);
-
-
-  const [selectedFile, setFile] = useState(null);
-  const [uploading, setUploading] = useState(false);
-  const [importMessage, setImportMessage] = useState("");
 
   async function importCSV(e){
     e.preventDefault();
@@ -136,8 +234,13 @@ function App() {
       const resp = await fetch(`${API_BASE}/transactions/import`, {
         method: "POST",
         body: formData,
+        credentials: "include",
 
       });
+      if (resp.status == 401){
+        await checkAuth()
+        return;
+      }
 
       if (!resp.ok){
         //setError("Importing failed")
@@ -167,25 +270,38 @@ function App() {
     }
   }
 
-
-  if (loading){
-    return <main> <p>Select date range you want to view</p>
-    <form onSubmit={loadTransactions}>
-    <input type="date" id="start-date" min="2024-01-01" max="2026-12-31" required/>
-      <input type="date" id="end-date" min="2024-01-01" max="2026-12-31" required/>
-      <button
-      type="submit"
-      >Submit dates</button>
-    </form>
-    </main>
+  async function handleLogout(){
+    setTransactions([]);
+    await logout();
   }
+  
   
   return(
     <main>
+      <header>
+        <p>signed in as {user.email}</p>
+        <button type="button" onClick={handleLogout}>
+          Logout</button>
+      </header>
+
       <p>View transactions between the following dates</p>
       <form onSubmit={loadTransactions}>
-    <input type="date" id="start-date" min="2024-01-01" max="2026-12-31" required/>
-      <input type="date" id="end-date" min="2024-01-01" max="2026-12-31" required/>
+      <input
+        type="date"
+        //id="start-date"
+        value = {startDate}
+        onChange= {(e) => setStartDate(e.target.value)}
+        min="2024-01-01"
+        max="2026-12-31"
+        required/>
+      <input
+        type="date"
+        //id="start-date"
+        value = {endDate}
+        onChange= {(e) => setEndDate(e.target.value)}
+        min="2024-01-01"
+        max="2026-12-31"
+        required/>
       <button
       type="submit"
        
@@ -233,6 +349,24 @@ function App() {
       )}
     </main>
 
+  );
+}
+
+
+function AppContent(){
+  const {user, loading} = useAuth();
+  if (loading){
+    return <p>Checking Session</p>
+  }
+  return user ? <Dashboard/> : <AuthScreen/>
+}
+
+
+export default function App(){
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
 

@@ -19,7 +19,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 class AuthCredentials(BaseModel):
     email:EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=5, max_length=128)
 
 class UserResponse(BaseModel):
     id: int
@@ -57,6 +57,7 @@ def _create_session(conn: sqlite3.Connection, user_id: int) -> str:
         """
         INSERT INTO sessions
         (user_id, token_hash, expires_on)
+        VALUES(?, ?, ?)
         """,
 
         (user_id, token_hash, expires_on),
@@ -79,7 +80,7 @@ def get_current_user(
     token_hash = hash_session_token(raw_token)
     row = db.execute(
         """
-        SELECT u.id, 
+        SELECT u.id, u.email, s.expires_on
         FROM sessions s
         JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = ?
@@ -117,3 +118,106 @@ def get_current_user(
 
 
    
+@router.get("/me")
+def me(current_user: dict = Depends(get_current_user)):
+    return current_user
+
+
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+def register(
+    payload: AuthCredentials,
+    response: Response,
+    db: sqlite3.Connection = Depends(get_db)
+    ):
+    
+    email = normalize_email(payload.email)
+    email_found = db.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE email = ?
+            """,
+            (email,)
+        ).fetchone()
+
+    if email_found:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered"
+        )
+
+    password_hash = hash_password(payload.password)
+    cursor = db.execute(
+        """
+        INSERT INTO users
+        (email, password_hash)
+        VALUES (?,?)
+        """,
+        (email, password_hash),
+        )
+    db.commit()
+    user_id = cursor.lastrowid
+    if user_id is None:
+        row = db.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE email = ?
+            """,
+            (email, )
+        ).fetchone()
+        user_id = row["id"] if row else None
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve newly created user ID",
+    )
+    raw_token = _create_session(db, user_id)
+    _set_session_cookie(response, raw_token)
+    return {"id": user_id, "email": email}
+
+@router.post("/login", response_model=UserResponse)
+def login(
+    payload: AuthCredentials,
+    response: Response,
+    db: sqlite3.Connection = Depends(get_db)
+    ):
+    email = normalize_email(payload.email)
+    password = payload.password
+
+    user = db.execute(
+        """
+        SELECT id, email, password_hash
+        FROM users
+        WHERE email = ?
+        """,
+        (email, )
+    ).fetchone()
+
+    if not user or not verify_password(password, user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrectly password / email"
+        )
+
+    raw_token = _create_session(db, user["id"])
+    _set_session_cookie(response, raw_token)
+    return {"id": user["id"], "email": user["email"]}
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    request: Request,
+    response: Response,
+    db: sqlite3.Connection = Depends(get_db),
+    ):
+    raw_token = request.cookies.get(SESSION_COOKIE)
+    if raw_token:
+        cursor = db.execute(
+            """
+            DELETE FROM sessions
+            WHERE token_hash = ?
+            """,
+            (hash_session_token(raw_token),)
+        )
+        db.commit()
+    _clear_session_cookie(response)

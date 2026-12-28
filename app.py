@@ -1,15 +1,16 @@
 import sqlite3
 from pathlib import Path
-from fastapi import FastAPI, HTTPException, Query, UploadFile, File
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from ingest import ingest_csv_stream, make_tx_hash, make_cost_cents
 from datetime import date
 
-from auth import get_db
+from auth import get_db, router, get_current_user
 
 DB_PATH = Path("budget.db")
 app = FastAPI(title="Spend and Budget API")
+app.include_router(router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173"],
@@ -109,7 +110,11 @@ def get_transaction(id: int):
     return dict(row)
 
 @app.post("/transactions/import")
-async def import_transactions(file: UploadFile = File(...)):
+async def import_transactions(
+    file: UploadFile = File(...),
+    db: sqlite3.Connection = Depends(get_db),
+    curr_user: dict = Depends(get_current_user)
+    ):
     csv_raw_bytes = await file.read()
     if not csv_raw_bytes:
         raise HTTPException(400, detail="Upload of file failed")
@@ -120,37 +125,38 @@ async def import_transactions(file: UploadFile = File(...)):
     except:
         raise HTTPException(400, detail="decoding of raw bytes failed")
 
-    conn = get_connection()
-    try:
-        return ingest_csv_stream(csv_file, conn)
+    # conn = get_connection()
+    
+    return ingest_csv_stream(csv_file, db, curr_user["id"])
 
-    finally:
-        conn.close()
+    
 
 
 @app.post("/transactions/")
-def add_transaction(transaction: TransactionOut):
-    conn = get_connection()
+def add_transaction(
+    transaction: TransactionOut,
+    db: sqlite3.Connection = Depends(get_db),
+    curr_user: dict = Depends(get_current_user)
+    
+    ):
+    
     date = transaction.purchased_on
     seller = transaction.merchant
     cost = make_cost_cents(transaction.cost)
-    try:
+    
 
-        tx_hash = make_tx_hash(date, seller, cost)
+    tx_hash = make_tx_hash(curr_user["id"], date, seller, cost)
 
-        conn.execute(
-            """
-            INSERT INTO transactions (category, merchant, cost, purchased_on, tx_hash)    
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (transaction.category, seller, 
-             cost, date, tx_hash)
+    db.execute(
+        """
+        INSERT INTO transactions (category, merchant, cost, purchased_on, tx_hash)    
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (transaction.category, seller, 
+            cost, date, tx_hash)
 
-        )
-
-    finally:
-        conn.close()
-    conn.commit()
+    )
+    db.commit()
     # new_transaction = {"id": }
     #return {transaction.id, transaction.merchant, transaction.category, cost, transaction.purchased_on, tx_hash}
 
