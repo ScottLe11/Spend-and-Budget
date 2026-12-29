@@ -117,12 +117,12 @@ def get_transaction(id: int):
     return dict(row)
 
 @app.post("/transactions/import")
-def import_transactions(
+async def import_transactions(
     file: UploadFile = File(...),
     db: sqlite3.Connection = Depends(get_db),
     curr_user: dict = Depends(get_current_user)
     ):
-    csv_raw_bytes = await file.read()
+    csv_raw_bytes = file.file.read()
     if not csv_raw_bytes:
         raise HTTPException(400, detail="Upload of file failed")
 
