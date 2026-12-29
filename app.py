@@ -117,7 +117,7 @@ def get_transaction(id: int):
     return dict(row)
 
 @app.post("/transactions/import")
-async def import_transactions(
+def import_transactions(
     file: UploadFile = File(...),
     db: sqlite3.Connection = Depends(get_db),
     curr_user: dict = Depends(get_current_user)
