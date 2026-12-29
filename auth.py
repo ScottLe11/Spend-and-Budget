@@ -6,6 +6,7 @@ from pydantic import BaseModel, EmailStr, Field
 from db import get_db
 from security import (
     COOKIE_SECURE,
+    COOKIE_SAMESITE,
     SESSION_COOKIE,
     SESSION_TTL_DAYS,
     generate_session_token,
@@ -31,7 +32,7 @@ def _set_session_cookie(response: Response,raw_token: str )-> None:
         key=SESSION_COOKIE,
         value=raw_token,
         httponly=True,
-        samesite="lax",  
+        samesite=COOKIE_SAMESITE, 
         secure=COOKIE_SECURE,
         max_age=SESSION_TTL_DAYS * 86400,
         path="/",
@@ -41,7 +42,7 @@ def _clear_session_cookie(response: Response) -> None:
     response.delete_cookie(
         key=SESSION_COOKIE,
         httponly=True,
-        samesite="lax",
+        samesite=COOKIE_SAMESITE,
         secure=COOKIE_SECURE,
         path="/",
     )

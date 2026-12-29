@@ -1,6 +1,6 @@
 import { createContext, useCallback , useContext, useEffect, useState} from 'react'
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
+const API_BASE = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 const AuthContext = createContext(null)
 
 export function AuthProvider({children}) {

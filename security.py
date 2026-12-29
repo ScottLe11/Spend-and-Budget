@@ -2,15 +2,26 @@ import os
 import secrets
 import hashlib
 from pwdlib import PasswordHash
+from typing import Literal
 
 password_hasher = PasswordHash.recommended()
 
 SESSION_COOKIE = "sb_session"
 SESSION_SECRET = os.getenv("SESSION_SECRET", "prod")
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+#COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax")
 SESSION_TTL_DAYS = int(os.getenv("SESSION_TTL_DAYS", "7"))
 
-
+SameSite = Literal["lax", "strict", "none"]
+_SAMESITE_MAP: dict[str, SameSite] = {
+    "lax": "lax",
+    "strict": "strict",
+    "none": "none",
+}
+COOKIE_SAMESITE: SameSite = _SAMESITE_MAP.get(
+    os.getenv("COOKIE_SAMESITE", "lax").strip().lower(),
+    "lax",
+)
 
 #define normalize of password hashes
 def normalize_email(email):
