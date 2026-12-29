@@ -13,7 +13,7 @@ Bill_Category = {"Utilities", "Internet", "Phone/Cable", "Insurance"}
 Health_Category = {"Health & Wellness", "Health Care"}
 Services_Category = {"Professional Services", "Personal", 
                      "Education", "Other Services", 
-                     "Merchandise", "Shopping"
+                     "Merchandise", "Shopping",
                      "Internet"}
 
 
@@ -90,5 +90,5 @@ def ingest_csv_stream(file: TextIO | str, conn, user_id: int):
         else:
             skipped_count += 1
     conn.commit()
-    return {"successful inserts": {insert_count}, "skips": {skipped_count}}
-    print(f"successful inserts: {insert_count}. skips: {skipped_count}") 
+    return {"successful inserts": insert_count, "skips": skipped_count}
+    #print(f"successful inserts: {insert_count}. skips: {skipped_count}") 

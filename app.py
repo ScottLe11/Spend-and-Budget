@@ -1,15 +1,22 @@
+from contextlib import asynccontextmanager
+from datetime import date
 import sqlite3
-from pathlib import Path
-from fastapi import FastAPI, HTTPException, Query, UploadFile, File, Depends
+
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from ingest import ingest_csv_stream, make_tx_hash, make_cost_cents
-from datetime import date
 
-from auth import get_db, router, get_current_user
+from auth import get_current_user, get_db, router
+from db import get_connection, init_db
+from ingest import ingest_csv_stream, make_cost_cents, make_tx_hash
 
-DB_PATH = Path("budget.db")
-app = FastAPI(title="Spend and Budget API")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+# DB_PATH = Path("budget.db")
+app = FastAPI(title="Spend and Budget API", lifespan=lifespan)
 app.include_router(router)
 app.add_middleware(
     CORSMiddleware,
@@ -34,10 +41,6 @@ class TransactionOut(BaseModel):
     tx_hash: str
 
 
-def get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -153,10 +156,10 @@ def add_transaction(
 
     db.execute(
         """
-        INSERT INTO transactions (category, merchant, cost, purchased_on, tx_hash)    
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO transactions (user_id, category, merchant, cost, purchased_on, tx_hash)    
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (transaction.category, seller, 
+        (curr_user["id"], transaction.category, seller, 
             cost, date, tx_hash)
 
     )
